@@ -89,9 +89,6 @@ class TierArt {
   }
   faces.sort(Comparator.comparingDouble(e->e.a[5]));
   var labels=Files.readAllLines(Path.of("tiers.txt"));
-  var board=new BufferedImage(1320,962,1);
-  var g=board.createGraphics();g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-  g.setColor(new Color(0x101723));g.fillRect(0,0,1320,962);
   File icons=new File("pack/Common/Icons/ItemsGenerated");icons.mkdirs();
   for(int i=0;i<6;i++){
    var s=labels.get(i).split(" ");
@@ -105,29 +102,10 @@ class TierArt {
      tex.setRGB(a[1]+x,a[2]+y,0xff000000|pixel(p,a[0],Math.clamp(x,0,w-1),Math.clamp(y,0,h-1),w,h));
    }
    ImageIO.write(tex,"png",new File("pack/Common/Items/Evertool/"+s[0]+".png"));
-   int left=i*220;
-   g.setColor(new Color(0x1b2738));g.fillRoundRect(left+5,8,210,946,18,18);
-   g.setColor(new Color(p[5]));g.setFont(new Font("Segoe UI",1,21));g.drawString("T"+(i+1)+"   "+s[0],left+21,44);
-   g.setColor(new Color(0xbac8da));g.setFont(new Font("Segoe UI",0,16));g.drawString(s[1],left+22,70);
-   g.setFont(new Font("Segoe UI",1,13));
-   g.drawString("NATIVE     /     EVERTOOL",left+23,811);
-   for(int part=0;part<2;part++){
-    int[] box=samples[i]; int k=part*4, top=827+part*58;
-    int w=box[k+2]-box[k],h=box[k+3]-box[k+1];
-    int unit=Math.min(80/w,48/h);
-    g.drawImage(ref.getSubimage(box[k],box[k+1],w,h),left+55-w*unit/2,top+24-h*unit/2,w*unit,h*unit,null);
-    int[] swatch=part==0?p:grip;
-    for(int a=0;a<6;a++){
-     g.setColor(new Color(swatch[a]));g.fillRect(left+110+15*a,top+11,15,26);
-    }
-   }
-   int row=0;
    for(String f:new String[]{"Pickaxe","Hatchet","Sword"}){
-    g.drawImage(render(f,faces,tex,0,202),left+9,95+row*232,null);
     var icon=render(f,faces,tex,f.equals("Sword")?42:30,64);
-    ImageIO.write(icon,"png",new File(icons,"Evertool_"+f+(i==0?"":"_T"+(i+1))+".png"));row++;
+    ImageIO.write(icon,"png",new File(icons,"Evertool_"+f+(i==0?"":"_T"+(i+1))+".png"));
    }
   }
-  g.dispose();ImageIO.write(board,"png",new File("tiers-preview.png"));
  }
 }

@@ -35,8 +35,6 @@ Counters are cumulative. Levels continue beyond Mithril. A form switch takes one
 
 The tree also covers block power, sword damage and primary attack speed, Overheat, Fortune, and critical hits. Players can switch learned abilities on or off without spending another point. Auto-Replant requires a matching sapling. Holy Swing targets undead and Void creatures.
 
-The server tests exercise progression, inventory transactions, skill purchases, and transition timing. Client rendering, network timing, and compatibility with other inventory mods still require in-game checks.
-
 ## Rights
 
-Copyright © 2026 Pedro Henrique Bezerra Milhomem. All rights reserved. See [LICENSE](LICENSE). Evertool is an independent project. Hytale and its associated materials belong to their respective owners.
+Copyright Â© 2026 Pedro Henrique Bezerra Milhomem. All rights reserved. See [LICENSE](LICENSE). Evertool is an independent project. Hytale and its associated materials belong to their respective owners.

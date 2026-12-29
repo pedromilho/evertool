@@ -127,13 +127,5 @@ class Radial {
             save(names[i]+"Hover",highlight(i,false));
             if(i!=2 && i!=4)save(names[i]+"Active",highlight(i,true));
         }
-        var preview=new BufferedImage(1100,560,BufferedImage.TYPE_INT_RGB);
-        var g=preview.createGraphics();g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.setPaint(new GradientPaint(0,0,new Color(0x7e99aa),30,500,new Color(0x385241)));g.fillRect(0,0,1100,560);
-        for(int x:new int[]{19,569}){
-            for(String n:new String[]{"WheelBase","PickaxeActive",x==19?"":"SwordHover","WheelIcons"})
-                if(!n.isEmpty())g.drawImage(ImageIO.read(dir.resolve(n+".png").toFile()),x,24,512,512,null);
-        }
-        g.dispose();ImageIO.write(preview,"png",Path.of("wheel-preview.png").toFile());
     }
 }

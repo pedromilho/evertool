@@ -19,10 +19,8 @@
 !/wheel/src/*.java
 /wheel/src/OreBlocks.java
 /wheel/src/SkillTips.java
-!/wheel/test/
-/wheel/test/*
-!/wheel/test/Probe.java
-!/wheel/test/HoldTest.java
+/wheel/check_*.py
+/wheel/test/
 *.jar
 *.class
 *.zip
