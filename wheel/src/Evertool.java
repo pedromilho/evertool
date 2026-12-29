@@ -1,6 +1,8 @@
 package evertool;
 
 import com.hypixel.hytale.component.*;
+import com.hypixel.hytale.server.core.entity.movement.MovementStatesComponent;
+import com.hypixel.hytale.protocol.MovementStates;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.EntityEventSystem;
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
@@ -96,6 +98,16 @@ public final class Evertool extends JavaPlugin {
         return new Progress(source).replace(bar,slot,source,target)!=null;
     }
 
+    enum Secondary { IGNORE, WHEEL, ACTIVE }
+    static Secondary secondary(MovementStates state) {
+        if(state==null || state.forcedCrouching) return Secondary.IGNORE;
+        return state.crouching ? Secondary.WHEEL : Secondary.ACTIVE;
+    }
+
+    private void activeAbility(Form mode, InteractionContext context) {
+        // Reserved for mode-specific active abilities.
+    }
+
     private CustomUIPage open(Ref<EntityStore> ref, ComponentAccessor<EntityStore> access,
                               PlayerRef owner, InteractionContext context) {
         var hot=access.getComponent(ref, InventoryComponent.Hotbar.getComponentType());
@@ -106,6 +118,12 @@ public final class Evertool extends JavaPlugin {
         var source=hot.getActiveItem();
         if(!Bond.allowed(source,owner.getUuid()) || Form.of(source)==null || source!=context.getHeldItem()
                 || source!=InventoryComponent.getItemInHand(access,ref)) return null;
+        var movement=access.getComponent(ref,MovementStatesComponent.getComponentType());
+        switch(secondary(movement==null ? null : movement.getMovementStates())) {
+            case IGNORE: return null;
+            case ACTIVE: activeAbility(Form.of(source),context); return null;
+            case WHEEL: break;
+        }
         TierRise.active.remove(owner);
         Wheel page=new Wheel(owner,ref,hot,source);
         return sessions.putIfAbsent(owner.getUuid(),page)==null ? page : null;

@@ -75,6 +75,9 @@ for f in forms:
   assert native['PlayerAnimationsId']==f
   for action in (['Primary','Ability1'] if f=='Sword' else ['Primary']):
    assert item['Interactions'][action]==native['Interactions'][action]
+  if f=='Sword':
+   assert native['Interactions']['Secondary']=='Root_Weapon_Sword_Secondary_Guard'
+   item['InteractionVars']['Guard_Wield']=native['InteractionVars']['Guard_Wield']
   if f!='Sword':
    item['Tool']={'Specs':native['Tool']['Specs']}
   for key,group in native['InteractionVars'].items():

@@ -67,8 +67,9 @@ def rig(model,f):
 animations={}
 for lang in ('en-US','pt-BR'):
     write('Server/Languages/'+lang+'/server.lang',b'')
+# Keep the original plugin ID for existing worlds and the plugin data directory.
 manifest=dict(Group='Pedro',Name='EvertoolPreview',ServerVersion='=0.8.3',IncludesAssetPack=True)
-manifest.update(Version='0.9.3',Description='Evertool: hold the right mouse button to open the form wheel.',Main='evertool.Evertool',Authors=[dict(Name='Pedro')])
+manifest.update(Version='1.0.0',Description='Evertool: Crouch + Right Click to open the form wheel.',Main='evertool.Evertool',Authors=[dict(Name='mil')])
 write('manifest.json',manifest)
 for f in forms:
     path='Server/Item/Items/Evertool_'+f+'.json'
@@ -84,13 +85,13 @@ for f in forms:
     for lang in ['en-US','pt-BR']:
         loc=pack/('Server/Languages/'+lang+'/server.lang')
         with loc.open('a',encoding='utf8') as stream:
-            stream.write('items.Evertool_'+f+'.description = Hold the right mouse button to open the wheel. Click a form to switch or press Esc to cancel.\n')
+            stream.write('items.Evertool_'+f+'.description = Crouch + Right Click to open the wheel. Click a form to switch or press Esc to cancel.\n')
     asset='Common/'+item['Model']
     write(asset,rig(read('EvertoolGrip.blockymodel'),f))
     if f=='Sword':
         item['Interactions']=dict(Primary='Root_Weapon_Sword_Primary',Ability1='Root_Weapon_Sword_Signature_Vortexstrike')
     item.update(DropOnDeath=False,DurabilityLossOnDeath=False)
-    item['Interactions']['Secondary']='Evertool_Wheel'
+    item['Interactions']['Secondary']='Evertool_Sword_Secondary' if f=='Sword' else 'Evertool_Wheel'
     write(path,item)
     for dest in forms:
         if f==dest:continue
@@ -119,7 +120,16 @@ for f in forms:
         write('Common/'+ap,anim)
         animations[key]=dict(FirstPerson=ap,ThirdPerson=ap,ThirdPersonMoving=ap,Speed=1,BlendingDuration=0)
 write('Server/Item/Animations/EvertoolMorph.json',dict(Parent="Sword",Animations=animations,UseFirstPersonOverrides=False))
-write('Server/Item/RootInteractions/Evertool_Wheel.json',dict(RequireNewClick=True,ClickQueuingTimeout=0,Interactions=['Evertool_Hold']))
-write('Server/Item/Interactions/Evertool_Hold.json',dict(Type='Charging',AllowIndefiniteHold=False,DisplayProgress=False,CancelOnOtherClick=True,Next={'0.35':'Evertool_Open'}))
+write('Server/Item/RootInteractions/Evertool_Wheel.json',dict(RequireNewClick=True,ClickQueuingTimeout=0,Interactions=['Evertool_Open']))
+(pack/'Server/Item/Interactions/Evertool_Hold.json').unlink(missing_ok=True)
 write('Server/Item/Interactions/Evertool_Open.json',dict(Type='OpenCustomUI',Page=dict(Id='EvertoolWheel')))
 print('3 forms, 6 clips verified')
+
+(pack/'Server/InputActions/Evertool_Modifier.json').unlink(missing_ok=True)
+
+# Route once at click start. The native guard owns the held input and release.
+guard='Root_Weapon_Sword_Secondary_Guard'
+root=json.loads(game.read(next(n for n in game.namelist() if n.endswith('/'+guard+'.json'))))
+root['Interactions']=[dict(Type='Condition',Crouching=True,Next='Evertool_Open',
+    Failed=dict(Type='Replace',Var='Evertool_Guard',DefaultOk=True,DefaultValue=guard))]
+write('Server/Item/RootInteractions/Evertool_Sword_Secondary.json',root)

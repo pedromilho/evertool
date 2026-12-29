@@ -2,11 +2,13 @@
 
 Evertool is a player-bound tool for Hytale. Its blade separates into fragments and reassembles as a pickaxe, hatchet, or sword. Each form develops independently, so switching from a Mithril pickaxe to a Copper sword preserves both material tiers.
 
-**Preview 0.9.3** targets Hytale server 0.8.3.
+**Evertool 1.0.0** targets Hytale server 0.8.3.
 
 ## Playing with Evertool
 
-Hold the right mouse button to open the form wheel. Click a silhouette to switch forms, choose **Upgrades** to inspect the skill tree, or press Escape to cancel.
+Crouch and right-click to open the form wheel. Click a silhouette to switch forms, choose **Upgrades** to inspect the skill tree, or press Escape to cancel.
+
+With the sword equipped, hold right-click while standing to block. Each tier uses the guard and stamina settings of its matching Hytale sword.
 
 The server looks for an existing Evertool before granting a Crude pickaxe. If the personal inventory is full, delivery waits for space. The bound tool can move between personal slots. The plugin protects it against ordinary drops, death loss, and transfers into external containers.
 
