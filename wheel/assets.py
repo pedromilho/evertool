@@ -69,7 +69,7 @@ for lang in ('en-US','pt-BR'):
     write('Server/Languages/'+lang+'/server.lang',b'')
 # Keep the original plugin ID for existing worlds and the plugin data directory.
 manifest=dict(Group='Pedro',Name='EvertoolPreview',ServerVersion='=0.8.3',IncludesAssetPack=True)
-manifest.update(Version='1.0.0',Description='Evertool: Crouch + Right Click to open the form wheel.',Main='evertool.Evertool',Authors=[dict(Name='mil')])
+manifest.update(Version='1.0.1',Description='Evertool: Crouch + Right Click to open the form wheel.',Main='evertool.Evertool',Authors=[dict(Name='mil')])
 write('manifest.json',manifest)
 for f in forms:
     path='Server/Item/Items/Evertool_'+f+'.json'

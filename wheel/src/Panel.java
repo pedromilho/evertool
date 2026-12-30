@@ -118,7 +118,7 @@ final class Panel {
   }
   ui.set("#PointMode.Text",f.name().toUpperCase(Locale.ROOT));
   ui.set("#Points.Text",shorten(m.points())+" Points");
-  for(int i=0;i<3;i++){
+  for(int i=0;i<4;i++){
    ui.set("#Owned"+i+".Text",m.owns(i)?SkillTips.abilities[f.ordinal()][i][0]:i==0&&!m.owns(1)?"None":"");
    ui.set("#Enable"+i+".Visible",m.owns(i));
    if(m.owns(i))ui.set("#Enable"+i+".Value",m.enabled(i));
@@ -189,7 +189,7 @@ final class Panel {
    Evertool.Wheel.Tree.button(ev,"Branch"+b,key);
   }
   Evertool.Wheel.Tree.button(ev,"Exit",key);
-  for(int i=0;i<3;i++){
+  for(int i=0;i<4;i++){
    String id="Enable"+i;
    ev.addEventBinding(ValueChanged,"#"+id,EventData.of("Choice",id).append("Session",key)
        .append("Action","ValueChanged").append("@Enabled","#"+id+".Value"),false);
@@ -211,7 +211,7 @@ final class Panel {
    boolean rolling=!child&&!speed&&stat.limit==0;
    var history=rolling?History.of(rank):null;
    if(rolling)ui.set("#Spacer"+idx+".Visible",false);
-   int count=child?1:stat==Ability?(f==Form.Sword?3:2):speed?Progress.swordCap.intValueExact():rolling?12:stat.limit;
+   int count=child?1:stat==Ability?(f==Form.Sword?4:2):speed?Progress.swordCap.intValueExact():rolling?12:stat.limit;
    for(int i=0;i<count;i++){
     String slot=speed?"S":Integer.toString(idx++);
     String scope=speed?speedScope(i):"";
@@ -256,7 +256,7 @@ final class Panel {
     };
     if(stat==Speed||stat==Damage)effect+="\nHover the Efficiency stats for base and total values.";
     if(stat==Cooldown||stat==Minimum||stat==Duration)effect+="\nOverheat grants +"+Skills.power+"% "+(f==Form.Sword?"damage.":"block power.");
-    if(stat==Ability&&f==Form.Hatchet&&i==0)effect+="\nConsumes one matching sapling from your inventory.";
+    if(stat==Ability&&f==Form.Hatchet&&i==0)effect+="\nClears roots and plants a matching sapling for free.";
     if(stat==Ability&&f==Form.Pickaxe&&i==1)effect+="\nUp to "+Skills.vein+" additional nearby ore blocks.";
     if(stat==BurnTime||stat==PoisonTime)name="Duration +0.25s";
     if(stat==Ability)name=SkillTips.abilities[f.ordinal()][i][0];

@@ -6,7 +6,7 @@ branches=['Efficiency','Overheat','Luck','Abilities']
 abilities={
  'Pickaxe':[('Magnetism','Pull nearby mining drops toward you.'),('Vein Miner','Mine connected ore in one action.')],
  'Hatchet':[('Auto-Replant','Replant a sapling after felling a tree.'),('Magnetism','Draw nearby wood drops toward you.')],
- 'Sword':[('Ignite','Set a struck enemy on fire.'),('Holy Swing','Deal extra damage to undead and Void creatures.'),('Poison','Poison the target on a direct hit.')]}
+ 'Sword':[('Ignite','Set a struck enemy on fire.'),('Holy Swing','Deal extra damage to undead and Void creatures.'),('Poison','Poison the target on a direct hit.'),('Magnetism','Pull drops from enemies you kill within 10 blocks.')]}
 gold='#e6bf79';pale='#c6d6e5';muted='#90a7bf'
 def anchor(x,y,w,h):return f'Anchor: (Left: {x}, Top: {y}, Width: {w}, Height: {h});'
 def box(x,y,w,h,bg,body='',id=''):
@@ -68,8 +68,8 @@ for idx,y in enumerate([199,225,307,337,367,437,467,497,251]):
 ui+='Group #PowerInfo { '+anchor(936,199,294,52)+' Background: #000000(0); TooltipText: "Details"; TextTooltipStyle: $C.@DefaultTextTooltipStyle; }\n'
 ui+=box(936,540,294,1,'#394d60')
 ui+=label(936,547,294,24,'Unlocked Abilities','#7cb7df',13,left=True)
-for index in range(3):
- y=573+26*index
+for index in range(4):
+ y=566+23*index
  ui+=label(936,y,256,23,'',muted,14,f'#Owned{index}',left=True)
  ui+=f'$C.@CheckBox #Enable{index} {{ Anchor: (Left: 1203, Top: {y}, Width: 22, Height: 22); Visible: false; }}\n'
 for i,name in enumerate(branches):
@@ -117,7 +117,7 @@ for f in forms:
   sword=efficiency and f=="Sword"
   stride=224
   length=stride*(cols-1)+width
-  canvas=max(642,length+28)
+  canvas=856 if branch=='Abilities' and f=='Sword' else max(642,length+28)
   body=common+'''Group {
  Anchor: (Full: 0);
  Group #Skills {
@@ -159,7 +159,7 @@ for f in forms:
    save('Tree'+f+branch,body+'} } }\n')
    continue
   positions=[(16,14),(228,14)]
-  if f=='Sword':positions+=[(440,14),(16,155),(16,296),(228,155),(440,155),(440,296)]
+  if f=='Sword':positions+=[(440,14),(652,14),(16,155),(16,296),(228,155),(440,155),(440,296)]
   for i,(x,y) in enumerate(positions):
    core=y==14
    if not core:body+=box(x+91,y-45,2,45,'#44586b')

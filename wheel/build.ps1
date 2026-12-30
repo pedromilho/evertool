@@ -33,6 +33,6 @@ try {
     $sources=@('src/Evertool.java')
     javac -proc:none -encoding UTF-8 -cp $sdk -d $classes @sources src/SkillTips.java src/Progress.java src/Gameplay.java src/Panel.java src/Admin.java src/OreBlocks.java src/Feedback.java src/TierRise.java src/Skills.java src/Bond.java
     if($LASTEXITCODE){throw 'Compile failed'}
-    jar --create --file "$run/mods/Evertool-1.0.0.jar" -C $classes . -C pack .
+    jar --create --file "$run/mods/Evertool-1.0.1.jar" -C $classes . -C pack .
     if($LASTEXITCODE){throw 'Archive failed'}
 } finally { Pop-Location }

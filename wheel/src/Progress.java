@@ -79,7 +79,7 @@ final class Progress {
  }
  enum Stat{
   Speed(5,0,"%"), Damage(5,0,"%"), Holy(0,0,"%"), Cooldown(-1,4,"s"), Minimum(-1,4,""), Duration(1,4,"s"),
-  Fortune(1,0,"%"), Chance(2,4,"%"), Critical(5,0,"%"), Ability(0,3,""), BurnTime(1,0,"s"), BurnPower(1,10,""), PoisonTime(1,0,"s"), PoisonPower(1,10,"");
+  Fortune(5,0,"%"), Chance(2,4,"%"), Critical(5,0,"%"), Ability(0,4,""), BurnTime(1,0,"s"), BurnPower(1,10,""), PoisonTime(1,0,"s"), PoisonPower(1,10,"");
   final int delta,limit;final String unit;
   Stat(int d,int n,String u){delta=d;limit=n;unit=u;}
  }
@@ -137,7 +137,7 @@ final class Progress {
    put(s.name(),next);return true;
   }
   boolean secondOnly(){return data.getBoolean("SecondOnly",BsonBoolean.FALSE).getValue();}
-  boolean owns(int index){return secondOnly()?index==1:index>=0&&index<(f==Form.Sword?3:2)&&rank(Stat.Ability).compareTo(valueOf(index))>0;}
+  boolean owns(int index){return secondOnly()?index==1:index>=0&&index<(f==Form.Sword?4:2)&&rank(Stat.Ability).compareTo(valueOf(index))>0;}
   boolean enabled(int index){return owns(index)&&!data.getBoolean("Off"+index,BsonBoolean.FALSE).getValue();}
   boolean toggle(int index,boolean on){
    if(!owns(index)||enabled(index)==on)return false;

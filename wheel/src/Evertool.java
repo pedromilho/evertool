@@ -44,7 +44,10 @@ public final class Evertool extends JavaPlugin {
         Progress.configure(getDataDirectory());
         Skills.configure(getDataDirectory());
         getEntityStoreRegistry().registerSystem(gameplay.new Drops());
+        getEntityStoreRegistry().registerSystem(new Gameplay.Pulls());
         getCommandRegistry().registerCommand(new Admin(this));
+        getChunkStoreRegistry().registerSystem(gameplay.new BeforeFall());
+        getChunkStoreRegistry().registerSystem(gameplay.new AfterFall());
         getEntityStoreRegistry().registerSystem(gameplay.new Breaks());
         getEntityStoreRegistry().registerSystem(new Gameplay.Mining());
         getEntityStoreRegistry().registerSystem(new Gameplay.Hits());
@@ -55,11 +58,11 @@ public final class Evertool extends JavaPlugin {
         getEntityStoreRegistry().registerSystem(new SlotChange());
         getEntityStoreRegistry().registerSystem(new StackChange());
         getEventRegistry().register(PlayerDisconnectEvent.class, e -> {
-            PlayerRef p=e.getPlayerRef(); Bond.routes.remove(p.getUuid()); Skills.heat.remove(p.getReference()); Feedback.drop(p); TierRise.active.remove(p);
+            PlayerRef p=e.getPlayerRef(); Bond.routes.remove(p.getUuid()); Gameplay.clearPulls(p.getReference()); Skills.heat.remove(p.getReference()); Skills.felling.remove(p); Feedback.drop(p); TierRise.active.remove(p);
             sessions.computeIfPresent(p.getUuid(), (id,w) -> w.owner==p ? null : w);
         });
     }
-    @Override protected void shutdown() { if(moves!=null)com.hypixel.hytale.server.core.io.adapter.PacketAdapters.deregisterInbound(moves); Bond.routes.clear(); Feedback.stop(); Skills.heat.clear(); TierRise.active.clear(); sessions.clear(); gameplay.pending.clear(); }
+    @Override protected void shutdown() { if(moves!=null)com.hypixel.hytale.server.core.io.adapter.PacketAdapters.deregisterInbound(moves); Bond.routes.clear(); Feedback.stop(); Skills.heat.clear(); Skills.felling.clear(); TierRise.shutdown(); sessions.clear(); gameplay.pending.clear(); gameplay.falls.clear(); Gameplay.pulls.clear(); Gameplay.corpses.clear(); }
 
     Wheel activeWheel(UUID player){return sessions.get(player);}
 
@@ -118,13 +121,13 @@ public final class Evertool extends JavaPlugin {
         var source=hot.getActiveItem();
         if(!Bond.allowed(source,owner.getUuid()) || Form.of(source)==null || source!=context.getHeldItem()
                 || source!=InventoryComponent.getItemInHand(access,ref)) return null;
+        if(TierRise.active.containsKey(owner))return null;
         var movement=access.getComponent(ref,MovementStatesComponent.getComponentType());
         switch(secondary(movement==null ? null : movement.getMovementStates())) {
             case IGNORE: return null;
             case ACTIVE: activeAbility(Form.of(source),context); return null;
             case WHEEL: break;
         }
-        TierRise.active.remove(owner);
         Wheel page=new Wheel(owner,ref,hot,source);
         return sessions.putIfAbsent(owner.getUuid(),page)==null ? page : null;
     }
@@ -309,7 +312,7 @@ public final class Evertool extends JavaPlugin {
                 if(tree!=null){
                     String action=event.getString("Action").getValue();
                     if("ValueChanged".equals(action)){
-                        if(!choice.equals("Enable0")&&!choice.equals("Enable1")&&!choice.equals("Enable2"))return;
+                        if(!choice.equals("Enable0")&&!choice.equals("Enable1")&&!choice.equals("Enable2")&&!choice.equals("Enable3"))return;
                         var value=event.get("@Enabled");
                         if(value==null||!value.isBoolean())return;
                         var progress=new Progress(source);
@@ -411,11 +414,11 @@ public final class Evertool extends JavaPlugin {
         public Query<EntityStore> getQuery(){return PlayerRef.getComponentType();}
         public void handle(int i,ArchetypeChunk<EntityStore> c,Store<EntityStore> s,CommandBuffer<EntityStore> b,InteractionChainStartEvent e){
             if(!e.isCancelled())switch(e.getType()){
-                case Primary,Secondary,Ability1,Ability2,Ability3,Ability4,Use ->
+                case Primary,Secondary,Ability1,Ability2,Ability3,Ability4,Use,Pick,SwapTo,SwapFrom,Wielding,Dodge,ServerInputAction ->
                     {
                         var owner=c.getComponent(i,PlayerRef.getComponentType());
                         var rise=TierRise.active.get(owner);
-                        if(rise!=null)TierRise.interrupt(owner,rise,b);
+                        if(rise!=null)e.setCancelled(true);
                     }
                 default -> {}
             }
@@ -432,6 +435,7 @@ public final class Evertool extends JavaPlugin {
             var ref=chunk.getReferenceTo(index);
             var playerRef=chunk.getComponent(index,PlayerRef.getComponentType());
             cmd.run(s->Bond.tick(ref,s,playerRef));
+            if(Skills.felling.containsKey(playerRef))cmd.run(s->Skills.finishTrees(playerRef,ref,s));
             if(TierRise.active.containsKey(playerRef))cmd.run(s->TierRise.tick(playerRef,ref,s));
             else if(!sessions.containsKey(playerRef.getUuid())){
                 // Interrupted by a drop, reconnect or restart: settle only the exact equipped stack.
@@ -486,7 +490,8 @@ public final class Evertool extends JavaPlugin {
             var w=sessions.get(c.getComponent(i,PlayerRef.getComponentType()).getUuid());
             var owner=c.getComponent(i,PlayerRef.getComponentType());
             var rise=TierRise.active.get(owner);
-            if(rise!=null&&externalChange(false,rise.expected.bar(),rise.expected.slot(),rise.expected.item(),e.getItemContainer(),e.getTransaction()))
+            if(rise!=null&&externalChange(false,rise.expected.bar(),rise.expected.slot(),rise.expected.item(),e.getItemContainer(),e.getTransaction())
+               && !rise.refresh(Gameplay.equipped(c.getReferenceTo(i),b)))
                 TierRise.interrupt(owner,rise,b);
             if(w!=null && externalChange(w.writing,w.bar,w.slot,w.source,e.getItemContainer(),e.getTransaction())) w.state.cancelled=true;
         }

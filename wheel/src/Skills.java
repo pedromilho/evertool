@@ -147,22 +147,173 @@ final class Skills {
    }
   }finally{expanding.remove();}
  }
- static void plant(Held h,Cell c,String wood,Store<EntityStore> store){
-  if(c.y()<1||c.block()!=BlockType.EMPTY_ID)return;
-  var below=new Cell(c.grid(),c.x(),c.y()-1,c.z());
-  int id=below.block();if(id<=0)return;
-  var soil=BlockType.getAssetMap().getAsset(id);
-  if(soil==null||!soil.getId().startsWith("Soil_"))return;
-  String sapling="Plant_Sapling_"+wood.substring(5,wood.indexOf("_Trunk"));
-  var bag=InventoryComponent.getCombined(store,h.ref(),InventoryComponent.HOTBAR_STORAGE_BACKPACK);
-  for(short i=0;i<bag.getCapacity()&&i<=127;i++){
-   var seed=bag.getItemStack(i);
-   if(seed==null||!seed.getItemId().equals(sapling)||seed.getBlockKey()==null)continue;
-   var ref=c.grid().getChunkSectionReferenceAtBlock(c.x(),c.y(),c.z());
-   BlockPlaceUtils.placeBlock(h.ref(),seed,seed.getBlockKey(),bag,new Vector3i(0,1,0),new Vector3i(c.x(),c.y(),c.z()),
-    new BlockRotation(Rotation.None,Rotation.None,Rotation.None),(byte)i,true,ref,c.grid().getStore(),store,false,false,false);
-   return;
+ static final ThreadLocal<Boolean> gardening=ThreadLocal.withInitial(()->false);
+ static Cell step(Cell c,int dx,int dy,int dz){return new Cell(c.grid(),c.x()+dx,c.y()+dy,c.z()+dz);}
+ static String blockName(Cell c){
+  if(c.y()<0||c.y()>=320)return "?";
+  int id=c.block();if(id==BlockType.EMPTY_ID)return "";
+  var type=id<0?null:BlockType.getAssetMap().getAsset(id);
+  return type==null?"?":type.getId();
+ }
+ static boolean soil(String name){
+  return name.equals("Soil_Dirt")||name.equals("Soil_Grass")||name.startsWith("Soil_Grass_")||
+    name.startsWith("Soil_Dirt_")||name.equals("Soil_Sand");
+ }
+ static boolean log(String prefix,String id){return id.equals(prefix+"_Trunk")||id.equals(prefix+"_Trunk_Full");}
+ record Tree(String prefix,Set<Cell> cuts,String sapling,Map<Cell,String> crown){}
+ // Native growth prefabs do not always use the same stem for wood, leaves and seed.
+ static String seedFor(String prefix,boolean snow){
+  return "Plant_Sapling_"+(prefix.equals("Wood_Fir")?(snow?"Spruce_Frozen":"Spruce"):prefix.substring(5));
+ }
+ static boolean foliage(String prefix,String id){
+  if(!id.startsWith("Plant_Leaves_"))return false;
+  String leaf=id.substring(13),species=prefix.substring(5);
+  return leaf.equals(species)||leaf.startsWith(species+"_")||switch(species){
+   case "Amber" -> leaf.equals("Goldentree");
+   case "Ice" -> leaf.equals("Frostwood");
+   case "Bottletree","Gumboab" -> leaf.equals("Bottle");
+   default -> false;
+  };
+ }
+ // Capture the living crown before tree physics removes it. Never follow a lateral bridge of logs.
+ static Tree inspect(Cell c,String wood,java.util.function.Function<Cell,String> read){
+  String prefix=wood.substring(0,wood.indexOf("_Trunk"));
+  var cuts=new LinkedHashSet<Cell>();cuts.add(c);
+  var todo=new ArrayDeque<Cell>();todo.add(c);
+  while(!todo.isEmpty()){
+   Cell a=todo.remove();
+   for(var d:directions)if(d[1]==0){
+    var n=step(a,d[0],0,d[2]);
+    if(cuts.contains(n)||!log(prefix,read.apply(n)))continue;
+    if(Math.abs(n.x()-c.x())>8||Math.abs(n.z()-c.z())>8||cuts.size()>=81)return null;
+    cuts.add(n);todo.add(n);
+   }
   }
+  // Follow leaning trunks and branches. Leaves are evidence, never an edge to another tree.
+  var crown=new LinkedHashMap<Cell,String>();
+  var seen=new HashSet<Cell>(cuts);todo.addAll(cuts);
+  boolean snow=false;int leaves=0;
+  while(!todo.isEmpty()){
+   Cell a=todo.remove();
+   for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)for(int y=0;y<=1;y++){
+    Cell n=step(a,x,y,z);
+    if(n.y()<=c.y()||n.y()>c.y()+64||Math.abs(n.x()-c.x())>24||Math.abs(n.z()-c.z())>24||!seen.add(n))continue;
+    String id=read.apply(n);
+    if(foliage(prefix,id)){snow|=id.endsWith("_Snow");leaves++;continue;}
+    if(log(prefix,id))crown.put(n,id);
+    else if(!id.startsWith(prefix+"_Branch"))continue;
+    if(crown.size()>4096||seen.size()>30000)return null;
+    todo.add(n);
+   }
+  }
+  return leaves>=2&&!crown.isEmpty()?new Tree(prefix,cuts,seedFor(prefix,snow),crown):null;
+ }
+ static boolean place(Held h,Cell c,String id,Store<EntityStore> store){
+  if(!blockName(c).isEmpty()||!same(h,held(h.ref(),store)))return false;
+  var seed=new ItemStack(id);
+  if(seed.getBlockKey()==null)return false;
+  var section=c.grid().getChunkSectionReferenceAtBlock(c.x(),c.y(),c.z());
+  var virtual=new com.hypixel.hytale.server.core.inventory.container.SimpleItemContainer((short)1);
+  virtual.setItemStackForSlot((short)0,seed);
+  return BlockPlaceUtils.placeBlock(h.ref(),seed,seed.getBlockKey(),virtual,new Vector3i(0,1,0),new Vector3i(c.x(),c.y(),c.z()),
+   new BlockRotation(Rotation.None,Rotation.None,Rotation.None),(byte)0,false,section,c.grid().getStore(),store,false,false,false);
+ }
+ static Cell middle(Collection<Cell> cells){
+  double x=cells.stream().mapToInt(Cell::x).average().orElseThrow(),z=cells.stream().mapToInt(Cell::z).average().orElseThrow();
+  return cells.stream().min(Comparator.<Cell>comparingDouble(a->Math.pow(a.x()-x,2)+Math.pow(a.z()-z,2))
+    .thenComparingInt(Cell::x).thenComparingInt(Cell::z)).orElseThrow();
+ }
+ // One bounded, world-thread queue per player. Wait for tree physics, never retry edits.
+ record Fell(Held source,Tree tree,long expires,long next){}
+ static final Map<com.hypixel.hytale.server.core.universe.PlayerRef,List<Fell>> felling=new java.util.concurrent.ConcurrentHashMap<>();
+ static void queueTree(Held h,Tree tree,Store<EntityStore> store){
+  if(tree==null)return;
+  var owner=store.getComponent(h.ref(),com.hypixel.hytale.server.core.universe.PlayerRef.getComponentType());
+  if(owner==null)return;
+  var list=felling.computeIfAbsent(owner,key->new ArrayList<>());
+  list.removeIf(f->f.source.ref()!=h.ref());
+  for(int i=list.size()-1;i>=0;i--){
+   var other=list.get(i).tree;
+   if(other.prefix.equals(tree.prefix)&&!Collections.disjoint(other.cuts,tree.cuts)){
+    if(other.cuts.size()>=tree.cuts.size())return;
+    list.remove(i);
+   }
+  }
+  if(list.size()<8)list.add(new Fell(h,tree,now()+15000,now()+150));
+ }
+ static boolean clear(Tree tree,java.util.function.Function<Cell,String> read){
+  for(var c:tree.cuts)if(!read.apply(c).isEmpty()||!read.apply(step(c,0,1,0)).isEmpty())return false;
+  return true;
+ }
+ static void finishTrees(com.hypixel.hytale.server.core.universe.PlayerRef owner,Ref<EntityStore> ref,Store<EntityStore> store){
+  var list=felling.get(owner);if(list==null)return;
+  if(!ref.isValid()||owner.getReference()!=ref||store.getComponent(ref,DeathComponent.getComponentType())!=null){felling.remove(owner,list);return;}
+  var player=store.getComponent(ref,TransformComponent.getComponentType());
+  var h=held(ref,store);
+  long time=now();
+  for(int i=list.size()-1;i>=0;i--){
+   var f=list.get(i);
+   if(time>f.expires||player==null||f.source.ref()!=ref||!same(f.source,h)||!new Progress(h.item()).mode(Form.Hatchet).enabled(0)){
+    list.remove(i);continue;
+   }
+   if(time<f.next)continue;
+   if(!clear(f.tree,Skills::blockName)){
+    list.set(i,new Fell(f.source,f.tree,f.expires,time+200));continue;
+   }
+   list.remove(i);
+   if(center(middle(f.tree.cuts)).distanceSquared(player.getPosition())<=100)plant(h,f.tree,store);
+  }
+  if(list.isEmpty())felling.remove(owner,list);
+ }
+ static void plant(Held h,Tree tree,Store<EntityStore> store){
+  if(tree==null)return;
+  String prefix=tree.prefix(),sapling=tree.sapling();
+  if(com.hypixel.hytale.server.core.asset.type.item.config.Item.getAssetMap().getAsset(sapling)==null)return;
+  var roots=new LinkedHashMap<Cell,String>();
+  var heights=new HashMap<Cell,Integer>();
+  var surface=new ArrayList<Integer>();
+  for(var cut:tree.cuts()){
+   if(!blockName(cut).isEmpty()||log(prefix,blockName(step(cut,0,1,0))))return;
+   // Root flares have gaps. Follow only same-species wood in this column.
+   for(int i=1;i<=16;i++){
+    Cell n=step(cut,0,-i,0);String id=blockName(n);
+    if(!log(prefix,id)&&!id.equals(prefix+"_Roots"))break;
+    if(!natural(n))return;
+    roots.put(n,id);
+   }
+   for(var d:directions)if(d[1]==0){
+    var side=step(cut,d[0],0,d[2]);if(tree.cuts().contains(side))continue;
+    for(int i=1;i<=16;i++){
+     Cell n=step(side,0,-i,0);String id=blockName(n);
+     if(soil(id)){surface.add(n.y()+1);heights.merge(cut,n.y()+1,Math::max);break;}
+     if(!id.isEmpty())break;
+    }
+   }
+  }
+  if(surface.isEmpty()||roots.size()>512)return;
+  Collections.sort(surface);
+  int ground=surface.get(surface.size()/2);
+  var mid=middle(tree.cuts());
+  var target=step(mid,0,heights.getOrDefault(mid,ground)-mid.y(),0);
+  gardening.set(true);
+  try{
+   var ordered=new ArrayList<>(roots.keySet());ordered.sort(Comparator.comparingInt(Cell::y));
+   for(var n:ordered){
+    if(!same(h,held(h.ref(),store)))return;
+    String actual=blockName(n);
+    if(!actual.isEmpty()){
+     if(!actual.equals(roots.get(n))||!natural(n))continue;
+     var section=n.grid().getChunkSectionReferenceAtBlock(n.x(),n.y(),n.z());
+     var pos=new Vector3i(n.x(),n.y(),n.z());
+     if(actual.equals(prefix+"_Roots"))BlockHarvestUtils.performBlockBreak(h.ref(),h.item(),pos,section,store,n.grid().getStore());
+     else BlockHarvestUtils.performBlockDamage(h.ref(),null,pos,h.item(),h.item().getItem().getTool(),null,false,1000f,0,false,section,store,n.grid().getStore());
+    }
+    if(!blockName(n).isEmpty())continue;
+    var column=new Cell(n.grid(),n.x(),mid.y(),n.z());
+    if(n.y()<heights.getOrDefault(column,ground))place(h,n,"Soil_Dirt",store);
+   }
+   if(soil(blockName(step(target,0,-1,0))))place(h,target,sapling,store);
+  }finally{gardening.remove();}
  }
  record Loot(String table,Vector3d position){}
  static boolean plain(ItemStack item){
@@ -175,11 +326,15 @@ final class Skills {
    var ore=OreBlocks.ids.get(block);
    return ore!=null&&key.equals("Ore_"+ore.name());
   }
+  if(f==Form.Hatchet){
+   int end=block.indexOf("_Trunk");
+   return end>0&&log(block.substring(0,end),key);
+  }
   if(key.equals(block)&&!BlockType.getAssetMap().getAsset(block).canBePlacedAsDeco())return false;
-  return f==Form.Hatchet?key.startsWith("Wood_"):key.startsWith("Rock_");
+  return key.startsWith("Rock_");
  }
- static void bonus(Store<EntityStore> s,Vector3d pos,ItemStack sample,BigInteger count){
-  if(count.signum()<=0||!plain(sample))return;
+ static long bonus(Store<EntityStore> s,Vector3d pos,ItemStack sample,BigInteger count,Held h){
+  if(count.signum()<=0||!plain(sample))return 0;
   // Bound world entity creation even with edited saves. Never split an existing drop.
   int max=sample.getItem().getMaxStack();
   var items=new ArrayList<ItemStack>();
@@ -187,23 +342,31 @@ final class Skills {
    int n=count.min(BigInteger.valueOf(max)).intValueExact();
    items.add(sample.withQuantity(n));count=count.subtract(BigInteger.valueOf(n));
   }
-  s.addEntities(ItemComponent.generateItemDrops(s,items,pos,com.hypixel.hytale.math.vector.Rotation3f.IDENTITY),AddReason.SPAWN);
+  var refs=s.addEntities(ItemComponent.generateItemDrops(s,items,pos,com.hypixel.hytale.math.vector.Rotation3f.IDENTITY),AddReason.SPAWN);
+  long spawned=0;
+  for(var ref:refs)if(ref!=null&&ref.isValid()){
+   attract(h,ref);
+   var drop=s.getComponent(ref,ItemComponent.getComponentType());
+   if(drop!=null&&drop.getItemStack()!=null&&sample.getItemId().equals(drop.getItemStack().getItemId()))
+    spawned+=drop.getItemStack().getQuantity();
+  }
+  return spawned;
  }
- static void deathLoot(Progress.Mode m,Loot loot,Store<EntityStore> store){
+ static void deathLoot(Progress.Mode m,Loot loot,Store<EntityStore> store,Held h){
   var qty=extra(m,roll());
   if(qty.signum()==0||loot.table()==null||loot.table().isBlank())return;
   for(var item:ItemModule.get().getRandomItemDrops(loot.table())){
-   if(plain(item)){bonus(store,loot.position(),item,qty);break;}
+   if(plain(item)){bonus(store,loot.position(),item,qty,h);break;}
   }
  }
  static void effects(Batch b,Held h){
   var store=h.ref().getStore();var m=new Progress(h.item()).mode(h.form());
   if(h.form()==Form.Sword){
-   b.loot.forEach((damage,loot)->{if(!damage.isCancelled())deathLoot(m,loot,store);});
+   b.loot.forEach((damage,loot)->{if(!damage.isCancelled())deathLoot(m,loot,store,h);});
    return;
   }
   var player=store.getComponent(h.ref(),TransformComponent.getComponentType());
-  boolean magnet=m.enabled(h.form()==Form.Pickaxe?0:1);
+
   var expanded=new HashSet<Progress.Ore>();
   for(var entry:b.confirmed.entrySet()){
    var c=entry.getKey();var id=entry.getValue();
@@ -217,22 +380,17 @@ final class Skills {
     if(comp==null)continue;
     var item=comp.getItemStack();
     if(ItemStack.isEmpty(item)||comp.isRemovedByPlayerPickup())continue;
-    if(magnet&&player!=null){
-     var velocity=store.getComponent(ref,Velocity.getComponentType());
-     var path=new Vector3d(player.getPosition()).add(0,.8,0).sub(center(c));
-     if(velocity!=null&&path.lengthSquared()<=100&&path.lengthSquared()>.01){
-      velocity.set(path.mul(3.5).add(0,2,0));comp.setPickupDelay(0);
-     }
-    }
+    attract(h,ref);
     if(wild&&plain(item)){
      String key=item.getItemId();
      if(matches(h.form(),id,key))resource=item;
     }
    }
-   if(resource!=null)bonus(store,magnet&&player!=null&&player.getPosition().distanceSquared(center(c))<=100?
-     new Vector3d(player.getPosition()):center(c),resource,extra(m,roll()));
+   if(resource!=null){long spawned=bonus(store,center(c),resource,extra(m,roll()),h);
+    if(h.form()==Form.Hatchet)b.extraWood+=spawned;
+   }
    if(!wild||!b.manual.contains(c)||c.block()!=BlockType.EMPTY_ID||player==null||player.getPosition().distanceSquared(center(c))>100)continue;
-   if(h.form()==Form.Hatchet&&m.enabled(0))plant(h,c,id,store);
+   if(h.form()==Form.Hatchet&&m.enabled(0))queueTree(h,b.trees.get(c),store);
    if(h.form()==Form.Pickaxe&&m.enabled(1)){
     var ore=OreBlocks.ids.get(id);
     if(ore!=null&&expanded.add(ore))mine(h,c,ore,store);

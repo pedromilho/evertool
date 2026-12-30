@@ -137,6 +137,12 @@ final class Bond implements Component<EntityStore> {
   }
  }
  static boolean inbound(PlayerRef owner,com.hypixel.hytale.protocol.Packet packet){
+  var rise=TierRise.active.get(owner);
+  if(rise!=null && TierRise.inventoryInput(packet)){
+   if(packet instanceof SetActiveSlot slot && slot.inventorySectionId==HOTBAR_SECTION_ID)
+    owner.getPacketHandler().writeNoCache(new SetActiveSlot(slot.inventorySectionId,rise.expected.slot()));
+   return true;
+  }
   var request=Request.read(packet,routes.get(owner.getUuid()));
   if(request==null)return false;
   var ref=owner.getReference();
@@ -144,7 +150,7 @@ final class Bond implements Component<EntityStore> {
   var store=ref.getStore();
   store.getExternalData().getWorld().execute(()->{
    if(!ref.isValid()||owner.getReference()!=ref||!owner.isValid()||
-      store.getArchetype(ref).contains(com.hypixel.hytale.server.core.modules.entity.component.PreventInventoryAccess.getComponentType())||
+      TierRise.active.containsKey(owner)||store.getArchetype(ref).contains(com.hypixel.hytale.server.core.modules.entity.component.PreventInventoryAccess.getComponentType())||
       store.getComponent(ref,DeathComponent.getComponentType())!=null)return;
    var bond=store.getComponent(ref,type);
    if(bond==null)return;

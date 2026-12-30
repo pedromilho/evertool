@@ -2,7 +2,7 @@
 
 Evertool is a player-bound tool for Hytale. Its blade separates into fragments and reassembles as a pickaxe, hatchet, or sword. Each form develops independently, so switching from a Mithril pickaxe to a Copper sword preserves both material tiers.
 
-**Evertool 1.0.0** targets Hytale server 0.8.3.
+**Evertool 1.0.1** targets Hytale server 0.8.3.
 
 ## Playing with Evertool
 
@@ -33,9 +33,11 @@ Counters are cumulative. Levels continue beyond Mithril. A form switch takes one
 | --- | --- |
 | Pickaxe | Magnetism and Vein Miner |
 | Hatchet | Auto-Replant and Magnetism |
-| Sword | Ignite, Holy Swing, and Poison |
+| Sword | Ignite, Holy Swing, Poison, and Magnetism |
 
-The tree also covers block power, sword damage and primary attack speed, Overheat, Fortune, and critical hits. Players can switch learned abilities on or off without spending another point. Auto-Replant requires a matching sapling. Holy Swing targets undead and Void creatures.
+The tree also covers block power, sword damage and primary attack speed, Overheat, Fortune, and critical hits. Players can switch learned abilities on or off without spending another point. Auto-Replant clears roots, fills the holes with soil, and plants a matching sapling without consuming one. Holy Swing targets undead and Void creatures.
+
+Each Fortune rank adds 5 percentage points to the extra drop chance. Felled logs and extra wood from Fortune both count toward hatchet XP and tiers. Magnetism collects eligible drops within 10 blocks.
 
 ## Rights
 
